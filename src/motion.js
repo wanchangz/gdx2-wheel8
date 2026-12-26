@@ -25,11 +25,16 @@ export function pose(time, reject = false) {
     + (reject ? 0 : (END - RETRACTED) * ease(t, .85, 1));
   const travel = reject ? .370 * ease(t, .54, 1)
     : (t > .83 ? Math.max(0, front - CONTACT) : 0);
-  let label = '01 接包';
-  if (t > .10 && t < .42) label = '转至 03';
-  else if (t >= .42 && t <= .54) label = '03 分流';
-  else if (t > .54) label = reject ? '03 剔除' : t < .83 ? '转至 05' : '05 推出';
-  return {turn, front, travel, label};
+  // A port is aligned only at a whole index, never while turning towards it.
+  const station = Number.isInteger(index) ? index + 1 : null;
+  const number = String(Math.ceil(index) + 1).padStart(2, '0');
+  let label;
+  if (station === null) label = '转至 ' + number;
+  else if (station === 1) label = '01 接包';
+  else if (station === 3) label = reject && travel > 0 ? '03 剔除' : '03 分流';
+  else if (station === 5) label = travel > 0 ? '05 推出' : '05 待推';
+  else label = number + ' 停歇';
+  return {turn, front, travel, station, label};
 }
 
 export function transform({role, side, angle}, k, state = null) {

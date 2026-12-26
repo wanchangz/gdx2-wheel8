@@ -75,7 +75,7 @@ async function init() {
   let route = false, reject = false, playing = false, progress = 0, savedGap = k;
   let playback = 0;
   const ports = [
-    [$('inlet'), -.39, .076, '01'], [$('reject'), .170, -.414, '03'], [$('outlet'), .445, .08, '05'],
+    [$('inlet'), -.39, .076, 1], [$('reject'), .170, -.414, 3], [$('outlet'), .445, .08, 5],
   ];
   const center = new T.Vector3();
   const directions = {
@@ -117,12 +117,11 @@ async function init() {
     const showPorts = route && view === 'front' && camera.zoom < 1.18;
     $('ports').hidden = !showPorts;
     if (showPorts) {
-      for (const [tag, x, y, n] of ports) {
+      for (const [tag, x, y] of ports) {
         const p = new T.Vector3(x, y, 0).project(camera);
         const half = tag.offsetWidth / 2 + 5;
         tag.style.left = Math.min(width-half, Math.max(half, (1+p.x)*width/2)) + 'px';
         tag.style.top = Math.min(height-55, (1-p.y)*height/2) + 'px';
-        tag.classList.toggle('lit', $('phase').textContent.includes(n));
       }
     }
     const show = !route && labels && selection === null && camera.zoom < 1.35 && view === 'angle';
@@ -325,6 +324,7 @@ async function init() {
     const state = pose(progress, reject);
     move(state);
     $('phase').textContent = state.label;
+    for (const [tag, , , number] of ports) tag.classList.toggle('lit', state.station === number);
     $('travel').value = String(Math.round(progress * 1000));
     $('travel').setAttribute('aria-valuetext', state.label + ' ' + Math.round(progress*100) + '%');
     $('stage').dataset.route = reject ? 'reject' : 'pass';
