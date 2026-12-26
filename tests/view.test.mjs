@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { groups, stationInfo } from '../src/catalog.js';
 import { transform, pose, dwell } from '../src/motion.js';
 
@@ -240,6 +241,46 @@ for (const reject of [false,true]) test((reject?'Reject':'Delivery')+' path, 100
       near(state.front,reject?.117:.556);
     }
   }
+});
+
+test('the displayed station agrees with the loaded sample at each dwell', async () => {
+  const {scene} = await new GLTFLoader().parseAsync(new Uint8Array(raw).buffer, '');
+  const meshes = [];
+  scene.traverse(node => { if (node.isMesh) meshes.push(node); });
+  assert.equal(meshes.length, 42);
+  const sample = meshes.find(mesh => mesh.userData.role === 'sample');
+  sample.geometry.computeBoundingBox();
+  for (const [t, station] of [[0,1],[.25,2],[.50,3],[.685,4],[.84,5]]) {
+    const state = pose(t);
+    const {xyz, spin} = transform(sample.userData, 0, state);
+    sample.position.fromArray(xyz);
+    sample.rotation.z = spin;
+    sample.updateMatrixWorld();
+    const center = sample.geometry.boundingBox.clone().applyMatrix4(sample.matrixWorld);
+    const angle = Math.atan2(center.min.y + center.max.y, center.min.x + center.max.x);
+    near(diff(angle * 180 / Math.PI, stationInfo(station).angle), 0);
+    assert.equal(state.station, station);
+    assert.ok(state.label.startsWith(String(station).padStart(2, '0')));
+  }
+});
+
+test('transit has no active port and delivery starts on contact', () => {
+  for (const reject of [false, true]) {
+    for (let j = 0; j <= 1000; j++) {
+      const state = pose(j / 1000, reject);
+      const index = state.turn / 45;
+      assert.equal(state.station, Number.isInteger(index) ? index + 1 : null);
+      if (state.station === null) assert.equal(state.label, '转至 0' + (Math.ceil(index) + 1));
+      if (reject) assert.ok(index <= 2);
+      if (state.station === 5) {
+        assert.equal(state.label, state.travel > 0 ? '05 推出' : '05 待推');
+      }
+    }
+  }
+  assert.equal(pose(.50, true).label, '03 分流');
+  assert.equal(pose(1, true).label, '03 剔除');
+  assert.equal(pose(.84).label, '05 待推');
+  assert.equal(pose(1).label, '05 推出');
 });
 
 test('a rotating part cannot be indexed while the assembly is exploded', () => {
